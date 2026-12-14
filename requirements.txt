@@ -1,0 +1,8 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+# Model stack: same versions as the API repo (ai-assistant), so both turn text into the same vectors
+torch==2.15.0+cpu  # CPU-only build, much smaller than the default CUDA one
+sentence-transformers==6.3.0
+transformers==5.27.1
+langchain-text-splitters==1.2.0
+psycopg[binary]==3.3.10
+pgvector==0.5.1
