@@ -1,0 +1,21 @@
+# CodeBuild: build the ingestion image (with the model inside) and push it to ECR.
+# The ECS task always runs the "latest" tag; the commit tag records which version that was.
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+    ECR_REPO: ai-assistant-ingest
+
+phases:
+  pre_build:
+    commands:
+      - ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - REGISTRY=$ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+      - TAG=${CODEBUILD_RESOLVED_SOURCE_VERSION:0:7}
+      - aws ecr get-login-password | docker login --username AWS --password-stdin $REGISTRY
+
+  build:
+    commands:
+      - docker build -t $REGISTRY/$ECR_REPO:$TAG -t $REGISTRY/$ECR_REPO:latest .
+      - docker push --all-tags $REGISTRY/$ECR_REPO

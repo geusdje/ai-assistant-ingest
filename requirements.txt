@@ -6,3 +6,4 @@ transformers==5.27.1
 langchain-text-splitters==1.2.0
 psycopg[binary]==3.3.10
 pgvector==0.5.1
+boto3==1.45.5  # reads the documents from S3

@@ -1,10 +1,11 @@
 """Load documents into the chunks table: read files -> split -> embed -> write.
 
-Usage: python ingest.py <folder>
+Usage: python ingest.py <folder or s3://bucket[/prefix]>   (default: the DOCS_URI environment variable)
 Each file's chunks are replaced on every run; chunks of files that are gone are removed.
 """
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 import psycopg
@@ -36,10 +37,34 @@ def embed(model: SentenceTransformer, texts: list[str]):
     return vectors
 
 
+def download_s3(uri: str) -> Path:
+    """Copy every .md/.txt object under s3://bucket/prefix into a temporary folder, keeping their paths."""
+    import boto3  # only needed in S3 mode
+
+    bucket, _, prefix = uri.removeprefix("s3://").partition("/")
+    root = Path(tempfile.mkdtemp(prefix="docs-"))
+    s3 = boto3.client("s3")
+    count = 0
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+        for obj in page.get("Contents", []):
+            key = obj["Key"]
+            if Path(key).suffix.lower() not in EXTENSIONS:
+                continue  # other file types and "folder" placeholders
+            target = (root / key[len(prefix):].lstrip("/")).resolve()
+            if not target.is_relative_to(root.resolve()):
+                raise ValueError(f"Unsafe object key: {key}")  # e.g. a key with ../ in it
+            target.parent.mkdir(parents=True, exist_ok=True)
+            s3.download_file(bucket, key, str(target))
+            count += 1
+    print(f"Downloaded {count} files from {uri}")
+    return root
+
+
 def main():
-    if len(sys.argv) != 2:
-        sys.exit("Usage: python ingest.py <folder>")
-    root = Path(sys.argv[1])
+    source = sys.argv[1] if len(sys.argv) > 1 else os.getenv("DOCS_URI")
+    if not source:
+        sys.exit("Usage: python ingest.py <folder or s3://bucket[/prefix]>, or set DOCS_URI")
+    root = download_s3(source) if source.startswith("s3://") else Path(source)
     files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in EXTENSIONS)
     if not files:
         # Stop: carrying on would delete every chunk in the table

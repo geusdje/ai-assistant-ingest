@@ -5,3 +5,9 @@ __pycache__/
 
 # Documents to ingest stay out of git (they may be copyrighted or private)
 docs/
+.secrets/
+
+# Terraform: plugins and state (state lives in S3)
+.terraform/
+*.tfstate
+*.tfstate.*
