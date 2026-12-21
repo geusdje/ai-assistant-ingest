@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 .env
+
+# Documents to ingest stay out of git (they may be copyrighted or private)
+docs/
